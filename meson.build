@@ -1224,7 +1224,7 @@ linux = alias_target('linux', linux_targets)
 unit_test_opts = {'c_args'             : linux_c_args,
                   'cpp_args'           : linux_cpp_args,
                   'include_directories': linux_inc,
-                  'dependencies'       : [sdl_dep, threads_dep, codec2_dep, catch2_dep],
+                  'dependencies'       : [sdl_dep, threads_dep, codec2_dep, catch2_dep, imbe_vocoder_dep],
                   'link_args'          : linux_l_args}
 
 unit_test_src = linux_src + ui_src_default
@@ -1264,6 +1264,38 @@ cps_test = executable('cps_test',
 linux_inputStream_test = executable('linux_inputStream_test',
                                     sources : unit_test_src + ['tests/unit/linux_inputStream_test.cpp'],
                                     kwargs  : unit_test_opts)
+
+p25_audio_queue_test = executable('p25_audio_queue_test',
+                              sources : unit_test_src + ['tests/unit/P25_audio_queue.cpp'],
+                              kwargs  : unit_test_opts)
+
+p25_loopback_test = executable('p25_loopback_test',
+                                   sources : unit_test_src + ['tests/unit/P25_loopback.cpp'],
+                                   kwargs  : unit_test_opts)
+
+p25_sweep = executable('p25_sweep',
+                           sources : unit_test_src + ['tests/unit/P25_sweep.cpp'],
+                           kwargs  : unit_test_opts)
+
+p25_nid_test = executable('p25_nid_test',
+                              sources : unit_test_src + ['tests/unit/P25_nid.cpp'],
+                              kwargs  : unit_test_opts)
+
+p25_golay_test = executable('p25_golay_test',
+                                sources : unit_test_src + ['tests/unit/P25_golay_erasures.cpp'],
+                                kwargs  : unit_test_opts)
+
+p25_hamming_test = executable('p25_hamming_test',
+                                  sources : unit_test_src + ['tests/unit/P25_hamming_erasures.cpp'],
+                                  kwargs  : unit_test_opts)
+
+p25_framing_test = executable('p25_framing_test',
+                                  sources : unit_test_src + ['tests/unit/P25_framing.cpp'],
+                                  kwargs  : unit_test_opts)
+
+p25_replay = executable('p25_replay',
+                            sources : unit_test_src + ['tests/unit/P25_replay.cpp'],
+                            kwargs  : unit_test_opts + {'cpp_args' : linux_cpp_args + ['-DP25_SOFT_STATS']})
 
 minmea_conversion_test = executable('minmea_conversion_test',
                                      sources : unit_test_src + ['tests/unit/convert_minmea_coord.cpp'],
@@ -1374,12 +1406,38 @@ m17_sms_test = executable('m17_sms_test',
                                      'tests/unit/m17_sms.cpp'],
                           kwargs  : unit_test_opts)
 
+p25_pdu_test = executable('p25_pdu_test',
+                          sources : unit_test_src + ['tests/unit/P25_pdu.cpp'],
+                          kwargs  : unit_test_opts)
+
+p25_pdu_loopback_test = executable('p25_pdu_loopback_test',
+                                   sources : unit_test_src + ['tests/unit/P25_pdu_loopback.cpp'],
+                                   kwargs  : unit_test_opts)
+
+p25_sms_packet_test = executable('p25_sms_packet_test',
+                                 sources : unit_test_src + ['tests/unit/P25_sms_packet.cpp'],
+                                 kwargs  : unit_test_opts)
+
+p25_sms_test = executable('p25_sms_test',
+                          sources : ['openrtx/src/core/messages.c',
+                                     'tests/unit/rtx_packet_stub.cpp',
+                                     'openrtx/src/protocols/P25/MessageSource.cpp',
+                                     'openrtx/src/protocols/P25/SmsPacket.cpp',
+                                     'tests/unit/p25_sms.cpp'],
+                          kwargs  : unit_test_opts)
+
 test('M17 Golay Unit Test',   m17_golay_test)
 test('M17 Viterbi Unit Test', m17_viterbi_test)
 test('M17 Demodulator Test',  m17_demodulator_test)
 test('M17 RRC Test',          m17_rrc_test)
 test('M17 Callsign Unit Test',          m17_callsign_test)
 test('M17 Meta Text Unit Test',         m17_metatext_test)
+test('P25 Modem Loopback Unit Test', p25_loopback_test)
+test('P25 Audio Queue Test', p25_audio_queue_test)
+test('P25 NID Unit Test', p25_nid_test)
+test('P25 Golay Erasure Unit Test', p25_golay_test)
+test('P25 Hamming Erasure Unit Test', p25_hamming_test)
+test('P25 Framing Unit Test', p25_framing_test)
 test('Codeplug Test',         cps_test)
 ## test('Linux InputStream Test', linux_inputStream_test)
 test('minmea conversion Test', minmea_conversion_test)
@@ -1401,3 +1459,8 @@ test('M17 SMS Packet Test', m17_sms_packet_test)
 test('M17 Packet OpMode Test', m17_packet_opmode_test)
 test('Messages Test', messages_test)
 test('M17 SMS Source Test', m17_sms_test)
+
+test('P25 PDU Packet Test', p25_pdu_test)
+test('P25 PDU Modem Loopback Test', p25_pdu_loopback_test)
+test('P25 SMS Packet Test', p25_sms_packet_test)
+test('P25 SMS Source Test', p25_sms_test)
