@@ -76,6 +76,11 @@ extern const struct gpsDevice gps;
 /* M17 decoded voice gain, so M17 plays as loud as FM */
 #define CONFIG_M17_DECODE_GAIN 2
 
+/* P25 decoded voice gain, so P25 plays as loud as FM (starts at
+ * the M17 value; IMBE and Codec2 do not peak alike - retune by ear
+ * against FM) */
+#define CONFIG_P25_DECODE_GAIN 2
+
 #ifdef __cplusplus
 }
 #endif
