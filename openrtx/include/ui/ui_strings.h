@@ -100,6 +100,7 @@ typedef struct
     const char* CAN;
     const char* canRxCheck;
     const char* metaText;
+    const char* fmsettings;
     const char* messages;
     const char* noMessages;
     const char* newMessage;
