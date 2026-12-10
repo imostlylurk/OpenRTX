@@ -80,6 +80,37 @@ openrtx_src = ['openrtx/src/core/state.c',
 openrtx_inc = ['openrtx/include', 'platform']
 
 ##
+## P25 (TIA-102 Phase 1) sources
+##
+
+# Link control, low speed data and FEC (Golay, Hamming, Reed-Solomon)
+p25_src_com = ['openrtx/src/protocols/P25/AMBEFEC.cpp',
+               'openrtx/src/protocols/P25/RS241213.cpp',
+               'openrtx/src/protocols/P25/P25Utils.cpp',
+               'openrtx/src/protocols/P25/P25LowSpeedData.cpp',
+               'openrtx/src/protocols/P25/P25Data.cpp',
+               'openrtx/src/protocols/P25/P25_Audio.cpp',
+               'openrtx/src/protocols/P25/Hamming.cpp',
+               'openrtx/src/protocols/P25/Golay24128.cpp',
+               'openrtx/src/protocols/P25/PduHeader.cpp',
+               'openrtx/src/protocols/P25/DataTrellis.cpp',
+               'openrtx/src/protocols/P25/PacketFramer.cpp',
+               'openrtx/src/protocols/P25/PacketDeframer.cpp',
+               'openrtx/src/protocols/P25/SmsPacket.cpp',
+               'openrtx/src/protocols/P25/MessageSource.cpp']
+
+# Operating mode
+p25_src = ['openrtx/src/rtx/OpMode_P25.cpp']
+
+# C4FM modem, IMBE codec glue
+p25_modem_src = ['openrtx/src/protocols/P25/modem/DSP.cpp',
+                 'openrtx/src/protocols/P25/modem/Modulator.cpp',
+                 'openrtx/src/protocols/P25/modem/Demodulator.cpp',
+                 'openrtx/src/protocols/P25/modem/Vocoder.cpp',
+                 'openrtx/src/protocols/P25/modem/Nid.cpp',
+                 'openrtx/src/protocols/P25/modem/AudioCodec.cpp']
+
+##
 ## OpenRTX UI sources
 ##
 
