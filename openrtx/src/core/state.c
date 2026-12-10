@@ -144,7 +144,12 @@ void state_init()
     /*
      * Load settings from new location first with a fallback to the old one.
      * TODO: remove in OpenRTX v0.6.x
+     *
+     * Seed the defaults first: fields that exist only in the new structure
+     * (the appended P25 entries) are not covered by migrateSettings and must
+     * not be left uninitialized when an old blob is migrated.
      */
+    state.settings = default_settings;
     if (settings_load(&state.settings) < 0) {
         if (settingsRead == 0)
             migrateSettings(&state.settings, &oldSettings);
