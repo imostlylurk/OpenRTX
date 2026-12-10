@@ -96,9 +96,34 @@ struct settings
              gpsSetTime      : 1,  ///< Use GPS to ajust RTC time
              m17_can_rx      : 1,  ///< Check M17 CAN on RX
              showBatteryIcon : 1,  ///< Battery display true: icon, false: percentage
-             _reserved       : 19; ///< Reserved for future use, keep set to 0
+             p25_rx_invert   : 1,  ///< P25 RX signal invert
+             p25_tx_invert   : 1,  ///< P25 TX signal invert
+             p25_dst_check   : 1,  ///< Check P25 destination ID on RX
+             _reserved       : 16; ///< Reserved for future use, keep set to 0
+    uint8_t  p25_preamble;         ///< P25 TX preamble option, p25_preamble_t
+    uint8_t  p25_tx_level;         ///< P25 TX baseband level
+    uint32_t p25_srcId;            ///< P25 Source ID (unit DMR ID)
+    uint32_t p25_dstId;            ///< P25 Destination ID (DMR ID or TG)
+    uint16_t p25_nac;              ///< P25 NAC
 }
 __attribute__((packed));
+
+// P25 TX preamble options: three patterns at two durations each
+// (short = 576 symbols = 120 ms, long = 1020 symbols = 212.5 ms).
+// EFJ is the unmodulated-carrier preamble factory EF Johnson subscriber
+// units transmit before every call; Kenwood is the fielded +3,+3,-3,-3
+// square wave; TIA the alternating +-3 preamble of the original
+// implementation. Kenwood is the default: zero-mean and clock-rich,
+// between the EFJ's no-deviation carrier and the TIA all-outer pattern.
+enum p25_preamble_t {
+    P25_PREAMBLE_EFJ_SHORT = 0,
+    P25_PREAMBLE_EFJ_LONG,
+    P25_PREAMBLE_KENWOOD_SHORT,
+    P25_PREAMBLE_KENWOOD_LONG,
+    P25_PREAMBLE_TIA_SHORT,
+    P25_PREAMBLE_TIA_LONG,
+    P25_PREAMBLE_NUM
+};
 
 static const struct settings default_settings =
 {
@@ -119,7 +144,18 @@ static const struct settings default_settings =
     false,                        // Don't update RTC with GPS
     false,                        // Do not check M17 CAN on RX
     false,                        // No battery icon
+    true,                         // P25 RX invert on (CS7000-family default)
+    false,                        // P25 TX invert off
+    false,                        // Do not check P25 destination ID on RX
     0,                            // not used
+    P25_PREAMBLE_KENWOOD_SHORT,   // P25 TX preamble: official Kenwood
+                                  // +3,+3,-3,-3 x 144 (120 ms)
+    166,                          // P25 TX BB level: the CS7000P (HR_C6000
+                                  // LINE_IN) is 10.8 Hz per step, so 166
+                                  // gives +-1800 Hz outer deviation (TIA-102)
+    0,                            // Empty P25 Source ID
+    0,                            // Empty P25 Destination ID
+    659,                          // Default P25 NAC (#659 = $293)
 };
 
 /**
