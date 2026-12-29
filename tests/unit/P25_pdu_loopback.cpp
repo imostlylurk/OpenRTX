@@ -92,6 +92,66 @@ std::vector<int16_t> modulate(const std::vector<uint8_t> &unit)
     return wire;
 }
 
+// A PDU unit from a given header and random payload blocks: the shape of
+// a unit the receiver must not store, at the length its header declares.
+std::vector<uint8_t> buildHeaderUnit(const PduHeader &hdr, uint32_t &rng)
+{
+    const size_t totalBlocks = hdr.unitBlocks();
+    std::vector<uint8_t> unit(pduUnitBytes(totalBlocks), 0);
+
+    for (size_t i = 0; i < FS_SYNC_BYTES.size(); i++)
+        unit[i] = FS_SYNC_BYTES[i];
+    uint8_t nid[Nid::BYTES];
+    Nid::encode(0x293, Nid::DUID_PDU, nid);
+    Nid::toFrame(nid, unit.data());
+
+    // "unknown, talk-around" status dibits every 72 bits.
+    for (size_t pos = 70; pos < unit.size() * 8; pos += 72) {
+        unit[pos >> 3] |= 0x80 >> (pos & 7);
+        unit[(pos + 1) >> 3] &= ~(0x80 >> ((pos + 1) & 7));
+    }
+
+    uint8_t block[12];
+    uint8_t coded[PDU_CODED_BYTES];
+    for (size_t i = 0; i < totalBlocks; i++) {
+        if (i == 0) {
+            hdr.encode(block);
+        } else {
+            for (size_t o = 0; o < 12; o++) {
+                rng = 0x41C64E6D * rng + 0x3039;
+                block[o] = static_cast<uint8_t>(rng >> 16);
+            }
+        }
+        trellisWrap(block, coded);
+        pduSpreadBlock(unit.data(), i, coded);
+    }
+    return unit;
+}
+
+// One carrier, one acquisition preamble, every unit back to back, and the
+// drain preamble: what a repeater leaves on the channel around a unit.
+std::vector<int16_t>
+modulateStream(const std::vector<std::vector<uint8_t>> &units)
+{
+    std::vector<int16_t> wire;
+    Modulator mod;
+    mod.init();
+    mod.invertPhase(false);
+    mod.setSampleSink(
+        [](const int16_t *samples, size_t count, void *context) {
+            auto &out = *static_cast<std::vector<int16_t> *>(context);
+            out.insert(out.end(), samples, samples + count);
+        },
+        &wire);
+    REQUIRE(mod.start());
+    mod.sendPreamble();
+    for (const std::vector<uint8_t> &unit : units)
+        mod.sendFrame(unit.data(), unit.size());
+    mod.sendPreamble();
+    mod.stop();
+    return wire;
+}
+
 } // namespace
 
 TEST_CASE("P25 PDU modem loopback: unit captured and deframed",
@@ -138,7 +198,7 @@ TEST_CASE("P25 PDU modem loopback: unit captured and deframed",
             REQUIRE(hdr.llid == 0x123456);
             REQUIRE(hdr.sap == PduHeader::SAP_EA);
 
-            const size_t blocks = static_cast<size_t>(hdr.btf) + 1 + 1 /* EA */;
+            const size_t blocks = hdr.unitBlocks();
             uint8_t buffer[825];
             PacketDeframer deframer;
             REQUIRE(deframer.init(buffer, sizeof(buffer)) == 0);
@@ -167,6 +227,95 @@ TEST_CASE("P25 PDU modem loopback: unit captured and deframed",
     }
 }
 
+TEST_CASE("P25 PDU modem loopback: units that are not stored keep the lock",
+          "[p25][packet][loopback]")
+{
+    const std::string text = "behind two units no subscriber takes";
+
+    uint32_t rng = 0x0B5EED;
+
+    PduHeader confirmed;
+    confirmed.fmt = PduHeader::FMT_CONFIRMED;
+    confirmed.sap = PduHeader::SAP_EA;
+    confirmed.llid = 0x123456;
+    confirmed.btf = 3;
+
+    PduHeader noData;
+    noData.sap = PduHeader::SAP_EA;
+    noData.llid = 0x123456;
+    noData.btf = 0;
+
+    const std::vector<std::vector<uint8_t>> stream = {
+        buildHeaderUnit(confirmed, rng), buildHeaderUnit(noData, rng),
+        buildTxUnit(reinterpret_cast<const uint8_t *>(text.data()), text.size(),
+                    0x654321, 0x123456)
+    };
+
+    for (size_t phase = 0; phase < 2; phase++) {
+        const auto wire48k = modulateStream(stream);
+        std::vector<int16_t> rx24k;
+        rx24k.reserve(wire48k.size() / 2);
+        for (size_t i = phase; i < wire48k.size(); i += 2)
+            rx24k.push_back(wire48k[i]);
+
+        Demodulator dem;
+        dem.init();
+
+        bool acquired = false;
+        size_t unlocks = 0;
+        bool got = false;
+        for (size_t i = 0; i < rx24k.size() && !got; i++) {
+            if (dem.isLocked()) {
+                acquired = true;
+            } else if (acquired) {
+                unlocks++;
+            }
+            if (!dem.sample(rx24k[i], false))
+                continue;
+
+            // The skipped units end without a delivery: any unit that
+            // arrives is the one behind them. handlePdu() recipe.
+            const uint8_t *unit = dem.getRawUnit();
+            const uint8_t *soft = dem.getRawPduSoft();
+            REQUIRE(soft != nullptr);
+            uint8_t coded[PDU_CODED_BYTES];
+            uint8_t softBlock[4 * PDU_CODED_BYTES];
+            uint8_t info[PDU_INFO_BYTES];
+            pduCollectBlock(unit, 0, coded);
+            pduCollectSoft(soft, 0, softBlock);
+            trellisUnwrapSoft(coded, softBlock, info);
+
+            PduHeader hdr;
+            REQUIRE(PduHeader::decode(info, hdr));
+            REQUIRE(hdr.confirmed() == false);
+            REQUIRE(hdr.btf != 0);
+
+            uint8_t buffer[825];
+            PacketDeframer deframer;
+            REQUIRE(deframer.init(buffer, sizeof(buffer)) == 0);
+            DeframerResult res = DeframerResult::IN_PROGRESS;
+            for (size_t b = 0; b < hdr.unitBlocks(); b++) {
+                pduCollectBlock(unit, b, coded);
+                pduCollectSoft(soft, b, softBlock);
+                trellisUnwrapSoft(coded, softBlock, info);
+                res = deframer.pushBlock(info);
+                if (res != DeframerResult::IN_PROGRESS)
+                    break;
+            }
+            INFO("decimation phase " << phase << ", deframer result "
+                                     << static_cast<int>(res));
+            REQUIRE(res == DeframerResult::COMPLETE);
+            REQUIRE(deframer.length() == text.size());
+            CHECK(memcmp(buffer, text.data(), text.size()) == 0);
+            got = true;
+        }
+
+        INFO("decimation phase " << phase);
+        CHECK(got);          // the unit behind them must still be captured
+        CHECK(unlocks == 0); // ... and nothing re-timed the demodulator
+    }
+}
+
 namespace
 {
 
@@ -189,8 +338,7 @@ bool softDeframeComplete(Demodulator &dem, size_t &blocksOut)
     if (!PduHeader::decode(info, hdr) || hdr.confirmed() || (hdr.btf == 0))
         return false;
 
-    const size_t blocks = static_cast<size_t>(hdr.btf) + 1
-                        + ((hdr.sap == PduHeader::SAP_EA) ? 1U : 0U);
+    const size_t blocks = hdr.unitBlocks();
     blocksOut = blocks;
     uint8_t buffer[825];
     PacketDeframer deframer;

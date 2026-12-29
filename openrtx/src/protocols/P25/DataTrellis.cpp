@@ -12,31 +12,26 @@
 
 using namespace P25;
 
-namespace
-{
-
 /*
  * Rate 1/2 trellis, TIA-102.BAAA-B table 12: state = previous input dibit,
  * each input emits a constellation point (an output dibit pair), 0..3
  * valued. The machine has the property that the current input is the next
  * state.
  */
-constexpr uint8_t TRELLIS12[4][4][2] = {
+static constexpr uint8_t TRELLIS12[4][4][2] = {
     { { 0, 2 }, { 3, 0 }, { 0, 1 }, { 3, 3 } },
     { { 3, 2 }, { 0, 0 }, { 3, 1 }, { 0, 3 } },
     { { 2, 1 }, { 1, 3 }, { 2, 2 }, { 1, 0 } },
     { { 1, 1 }, { 2, 3 }, { 1, 2 }, { 2, 0 } },
 };
 
-inline unsigned popcount4(const unsigned x)
+static inline unsigned popcount4(const unsigned x)
 {
     unsigned n = 0;
     for (unsigned v = x; v != 0; v >>= 1)
         n += v & 1U;
     return n;
 }
-
-} // namespace
 
 void P25::trellisWrap(const uint8_t *info, uint8_t *coded)
 {
@@ -118,28 +113,12 @@ void P25::trellisUnwrap(const uint8_t *coded, uint8_t *info)
     }
 }
 
-uint32_t P25::crc32Update(uint32_t state, const uint8_t *data, size_t len)
-{
-    uint64_t crc = state;
-    for (size_t i = 0; i < len; i++) {
-        for (unsigned b = 8; b-- > 0;) {
-            crc <<= 1;
-            if (((crc >> 32) ^ ((data[i] >> b) & 1U)) & 1U)
-                crc ^= 0x04C11DB7ULL;
-        }
-    }
-    return static_cast<uint32_t>(crc & 0xFFFFFFFFU);
-}
-
-namespace
-{
-
-inline unsigned slotOfDibit(const unsigned k)
+static inline unsigned slotOfDibit(const unsigned k)
 {
     return (k / 35) * 36 + (k % 35);
 }
 
-inline uint8_t slotValue(const uint8_t *unit, unsigned slot)
+static inline uint8_t slotValue(const uint8_t *unit, unsigned slot)
 {
     const unsigned bit = 2 * slot;
     return static_cast<uint8_t>(
@@ -147,7 +126,7 @@ inline uint8_t slotValue(const uint8_t *unit, unsigned slot)
         | ((unit[(bit + 1) >> 3] >> (7 - ((bit + 1) & 7))) & 1U));
 }
 
-inline void slotWrite(uint8_t *unit, unsigned slot, uint8_t value)
+static inline void slotWrite(uint8_t *unit, unsigned slot, uint8_t value)
 {
     const unsigned bit = 2 * slot;
     for (unsigned k = 0; k < 2; k++) {
@@ -158,8 +137,6 @@ inline void slotWrite(uint8_t *unit, unsigned slot, uint8_t value)
             unit[(bit + k) >> 3] &= static_cast<uint8_t>(~mask);
     }
 }
-
-} // namespace
 
 void P25::trellisUnwrapSoft(const uint8_t *coded, const uint8_t *softBits,
                             uint8_t *info)

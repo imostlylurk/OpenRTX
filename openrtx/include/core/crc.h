@@ -51,6 +51,20 @@ uint16_t crc_ccitt(const void *data, const size_t len);
  */
 uint8_t crc_oneWire(const uint8_t *data, const size_t len);
 
+/**
+ * Continue a CRC-32 over a block of data: generator 0x04C11DB7, most
+ * significant bit first, neither reflected nor inverted. Started from
+ * 0xFFFFFFFF and inverted at the end it is CRC-32/BZIP2; started from 0,
+ * the DMR message CRC (ETSI TS 102 361-1 B.3.9) and the P25 packet CRC
+ * (TIA-102.BAAA-B 5.3.3), which the protocols finish their own way.
+ *
+ * @param state: CRC of the data before this block.
+ * @param data: input data.
+ * @param len: data length, in bytes.
+ * @return the CRC of the data so far.
+ */
+uint32_t crc_32Msb(uint32_t state, const void *data, const size_t len);
+
 #ifdef __cplusplus
 }
 #endif

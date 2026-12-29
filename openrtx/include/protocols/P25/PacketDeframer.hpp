@@ -11,7 +11,7 @@
 #error This header is C++ only!
 #endif
 
-#include "DataTrellis.hpp"
+#include "protocols/P25/DataTrellis.hpp"
 #include <cstddef>
 #include <cstdint>
 
@@ -22,11 +22,12 @@ namespace P25
  * Result codes returned by PacketDeframer::pushBlock().
  */
 enum class DeframerResult {
-    IN_PROGRESS,      ///< Block accepted, waiting for more
-    COMPLETE,         ///< Last block accepted, packet CRC valid
-    ERR_CRC,          ///< Packet complete but CRC check failed
-    ERR_OVERFLOW,     ///< Packet would exceed buffer capacity
-    ERR_INVALID_FRAME ///< Bad block CRC, unsupported format or bad shape
+    IN_PROGRESS,       ///< Block accepted, waiting for more
+    COMPLETE,          ///< Last block accepted, packet CRC valid
+    ERR_CRC,           ///< Packet complete but CRC check failed
+    ERR_OVERFLOW,      ///< Packet would exceed buffer capacity
+    ERR_INVALID_FRAME, ///< Bad block CRC, unsupported format or bad shape
+    ERR_ENCRYPTED,     ///< Encrypted user data, never decoded
 };
 
 /**
@@ -40,7 +41,8 @@ enum class DeframerResult {
  * and CRC stripped, are whatever encapsulation the sender used.
  *
  * Confirmed delivery (A/N) is not supported; such headers are rejected as
- * invalid and the unit is dropped.
+ * invalid and the unit is dropped. Encrypted user data is rejected as soon
+ * as its SAP is known: amateur radio may not decrypt it.
  *
  * Callers must supply the reassembly buffer with init() before the first
  * block; flush() keeps the buffer and starts over at the header.
@@ -80,10 +82,6 @@ public:
     }
 
     /**
-     * @return Source radio ID after COMPLETE (0 when the packet carried no
-     *         second header).
-     */
-    /**
      * @return The CRC-32 value the completed packet verified against. Two
      *         retransmitted copies of a unit carry it identically; the
      *         receiver uses it to swallow duplicates.
@@ -93,6 +91,10 @@ public:
         return rxCrc;
     }
 
+    /**
+     * @return Source radio ID after COMPLETE (0 when the packet carried no
+     *         second header).
+     */
     uint32_t sourceId() const
     {
         return src;
@@ -107,6 +109,15 @@ public:
     }
 
 private:
+    /**
+     * Shift octets into the window of the last four octets of the data
+     * region, where the packet CRC ends up.
+     *
+     * @param block: octets to shift in.
+     * @param len: number of octets.
+     */
+    void pushTail(const uint8_t *block, size_t len);
+
     enum class State { HEADER, SECOND_HEADER, DATA };
 
     uint8_t *buffer = nullptr;       ///< Reassembly buffer
@@ -121,8 +132,6 @@ private:
     uint8_t tail[4] = { 0 };         ///< Last four octets of the data region
     uint32_t src = 0;                ///< Source radio ID (enhanced addressing)
     uint32_t dst = 0;                ///< Destination radio ID
-
-    void pushTail(const uint8_t *block, size_t len);
 };
 
 } // namespace P25

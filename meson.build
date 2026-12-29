@@ -1294,9 +1294,17 @@ p25_framing_test = executable('p25_framing_test',
                                   sources : unit_test_src + ['tests/unit/P25_framing.cpp'],
                                   kwargs  : unit_test_opts)
 
+p25_imbe_fec_test = executable('p25_imbe_fec_test',
+                               sources : unit_test_src + ['tests/unit/P25_imbe_fec.cpp'],
+                               kwargs  : unit_test_opts)
+
 p25_replay = executable('p25_replay',
                             sources : unit_test_src + ['tests/unit/P25_replay.cpp'],
                             kwargs  : unit_test_opts + {'cpp_args' : linux_cpp_args + ['-DP25_SOFT_STATS']})
+
+crc_test = executable('crc_test',
+                         sources : unit_test_src + ['tests/unit/crc.cpp'],
+                         kwargs  : unit_test_opts)
 
 minmea_conversion_test = executable('minmea_conversion_test',
                                      sources : unit_test_src + ['tests/unit/convert_minmea_coord.cpp'],
@@ -1443,6 +1451,7 @@ test('P25 NID Unit Test', p25_nid_test)
 test('P25 Golay Erasure Unit Test', p25_golay_test)
 test('P25 Hamming Erasure Unit Test', p25_hamming_test)
 test('P25 Framing Unit Test', p25_framing_test)
+test('P25 IMBE FEC Unit Test', p25_imbe_fec_test)
 test('Codeplug Test',         cps_test)
 ## test('Linux InputStream Test', linux_inputStream_test)
 test('minmea conversion Test', minmea_conversion_test)
@@ -1457,6 +1466,7 @@ test('S-Level Test', slevel_test)
 test('Audio Codec Test',     audio_codec_test)
 test('M17 Baseband Replay Test', m17_replay_test, timeout : 120) # ~40 s in CI with coverage
 test('Ring Buffer Test', ringbuf_test)
+test('CRC Test', crc_test)
 test('RTX TX Disable Test', rtx_tx_disable_test)
 test('M17 Packet Disassembly Test', m17_packet_disassembly_test)
 test('M17 Packet Framing Test', m17_packet_framing_test)

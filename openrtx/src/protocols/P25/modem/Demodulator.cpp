@@ -19,15 +19,12 @@
 
 using namespace P25;
 
-namespace
-{
-
 /*
  * Packet data units stream into a growable byte buffer with the same MSB-
  * first dibit slot layout as the fixed frame.
  */
 
-inline void pduEnsure(std::vector<uint8_t> &v, size_t slots)
+static inline void pduEnsure(std::vector<uint8_t> &v, size_t slots)
 {
     const size_t bytes = (2 * slots + 7) / 8;
     if (v.size() < bytes) {
@@ -38,7 +35,8 @@ inline void pduEnsure(std::vector<uint8_t> &v, size_t slots)
     }
 }
 
-inline void pduWriteSlot(std::vector<uint8_t> &v, size_t slot, uint8_t value)
+static inline void pduWriteSlot(std::vector<uint8_t> &v, size_t slot,
+                                uint8_t value)
 {
     for (unsigned k = 0; k < 2; k++) {
         const size_t bit = 2 * slot + k;
@@ -50,14 +48,14 @@ inline void pduWriteSlot(std::vector<uint8_t> &v, size_t slot, uint8_t value)
     }
 }
 
-inline uint8_t rawSlotBit(const uint8_t *bits, size_t bit)
+static inline uint8_t rawSlotBit(const uint8_t *bits, size_t bit)
 {
     return static_cast<uint8_t>((bits[bit >> 3] >> (7 - (bit & 7))) & 1U);
 }
 
 // Dibit value of a raw unit slot: the TIA dibit map matches the symbol
 // encoding of Utils.hpp bit for bit (00 = +3 ... 11 = -3).
-inline uint8_t rawSlotValue(const uint8_t *bits, size_t slot)
+static inline uint8_t rawSlotValue(const uint8_t *bits, size_t slot)
 {
     return static_cast<uint8_t>((rawSlotBit(bits, 2 * slot) << 1)
                                 | rawSlotBit(bits, 2 * slot + 1));
@@ -69,14 +67,12 @@ inline uint8_t rawSlotValue(const uint8_t *bits, size_t slot)
  * -1 -> 10, -3 -> 11. Beware: the level tests need the sign separately -
  * symbol -1 never equals 1.
  */
-inline uint8_t symbolToValue(const int8_t symbol)
+static inline uint8_t symbolToValue(const int8_t symbol)
 {
     if (symbol > 0)
         return static_cast<uint8_t>((symbol == 3) ? 1 : 0);
     return static_cast<uint8_t>((symbol == -1) ? 2 : 3);
 }
-
-} // namespace
 
 Demodulator::Demodulator() : basebandId(-1), basebandPath(-1)
 {
@@ -265,7 +261,7 @@ void Demodulator::quantize(const float sample)
         demodPduSoft[2 * frameIndex + 1] =
             static_cast<uint8_t>((lsbConf + 255U + 1U) >> 1);
     }
-    if ((2 * frameIndex + 1) < static_cast<int>(demodSoft->size())) {
+    if ((2 * frameIndex + 1u) < demodSoft->size()) {
         (*demodSoft)[2 * frameIndex] = msbConf;
         (*demodSoft)[2 * frameIndex + 1] = lsbConf;
     }
@@ -316,6 +312,7 @@ void Demodulator::reset()
     readyNac = 0;
     pduActive = false;
     pduPending = false;
+    unitSkipped = false;
     readyIsPdu = false;
     sampleCount = 0;
     symbolBase = 0;
@@ -396,6 +393,7 @@ void Demodulator::unlock()
     frameSymbols = 0;
     pduActive = false;
     pduPending = false;
+    unitSkipped = false;
     fsSync.reset();
     demodState = DemodState::UNLOCKED;
 }
@@ -511,7 +509,9 @@ void Demodulator::lockedState()
     /*
      * PDU header block end: BTF says how long the unit is. A header that
      * does not decode leaves the unit undelimited, so the lock drops.
-     * Confirmed packets are not framed in this build.
+     * Confirmed packets and packets without data are followed to their
+     * end, the lock kept, and left out: they screen themselves, and the
+     * units that follow them are worth receiving.
      */
     if (pduPending && (frameIndex == PDU_HEADER_END_SYMBOLS)) {
         uint8_t coded[PDU_CODED_BYTES];
@@ -523,19 +523,30 @@ void Demodulator::lockedState()
         trellisUnwrapSoft(coded, softHdr, info);
 
         PduHeader hdr;
-        if (!PduHeader::decode(info, hdr) || hdr.confirmed()
-            || (hdr.btf == 0)) {
+        if (!PduHeader::decode(info, hdr)) {
             unlock();
             return;
         }
 
-        const size_t blocks = static_cast<size_t>(hdr.btf) + 1
-                            + ((hdr.sap == PduHeader::SAP_EA) ? 1U : 0U);
+        const size_t blocks = hdr.unitBlocks();
         frameSymbols = static_cast<uint16_t>(4 * pduUnitBytes(blocks));
         pduPending = false;
+
+        if (hdr.confirmed() || (hdr.btf == 0)) {
+            pduActive = false;
+            unitSkipped = true;
+        }
     }
 
     if ((frameSymbols != 0) && (frameIndex == frameSymbols)) {
+        // A unit left out ends without a delivery: the lock is kept.
+        if (unitSkipped) {
+            unitSkipped = false;
+            frameIndex = 0;
+            frameSymbols = 0;
+            return;
+        }
+
         if (pduActive) {
             std::swap(readyPdu, demodPdu);
             std::swap(readyPduSoft, demodPduSoft);

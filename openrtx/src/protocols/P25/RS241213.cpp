@@ -19,7 +19,6 @@
 #include "protocols/P25/RS241213.h"
 
 #include <cstdio>
-#include <cassert>
 
 const unsigned char ENCODE_MATRIX[12U][24U] = {
     { 1,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,
@@ -105,8 +104,6 @@ CRS241213::~CRS241213()
 
 bool CRS241213::decode(unsigned char *data)
 {
-    assert(data != NULL);
-
     unsigned char HB[24U];
 
     unsigned int offset = 0U;
@@ -363,8 +360,6 @@ bool CRS241213::decode(unsigned char *data)
 
 void CRS241213::encode(unsigned char *data)
 {
-    assert(data != NULL);
-
     unsigned char codeword[24U];
 
     for (unsigned int i = 0U; i < 24U; i++) {

@@ -5,6 +5,7 @@
  */
 
 #include "protocols/P25/PduHeader.hpp"
+#include "core/crc.h"
 #include <cstring>
 
 #ifdef CONFIG_P25
@@ -60,18 +61,17 @@ void PduHeader::encode(uint8_t *block) const
     block[11] = static_cast<uint8_t>(crc & 0xFFU);
 }
 
+size_t PduHeader::unitBlocks() const
+{
+    // BTF counts every block that follows the header: the payload, pad and
+    // CRC, the second header of enhanced addressing and the control block
+    // of a confirmed packet included (BAAA-A 6.7).
+    return 1 + static_cast<size_t>(btf);
+}
+
 uint16_t PduHeader::crcCcitt(const uint8_t *octets)
 {
-    // Shift-register form of FM(x) = (x^16 M(x) mod G(x)) + IM(x): the
-    // register grows one bit past its 16 usable bits per shift; a feedback
-    // on bit 16 or on the message bit subtracts G(x) = x^16 + x^12 + x^5 + 1.
-    uint32_t crc = 0;
-    for (unsigned i = 0; i < 80; i++) {
-        crc <<= 1;
-        if (((crc >> 16) ^ ((octets[i >> 3] >> (7 - (i & 7))) & 1U)) & 1U)
-            crc ^= 0x1021U;
-    }
-    return static_cast<uint16_t>((crc & 0xFFFFU) ^ 0xFFFFU);
+    return crc_ccitt(octets, CRC_OFFSET) ^ 0xFFFF;
 }
 
 #endif /* CONFIG_P25 */

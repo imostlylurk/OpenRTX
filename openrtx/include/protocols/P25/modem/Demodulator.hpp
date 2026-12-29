@@ -77,6 +77,11 @@ public:
     void stopBasebandSampling();
 
     /**
+     * Reset the demodulator state.
+     */
+    void reset();
+
+    /**
      * Returns the last data unit decoded from the baseband signal. Only the
      * first getFrameLength() bytes are meaningful: units are of different
      * lengths, see Nid::frameBytes().
@@ -184,11 +189,6 @@ private:
      * @param lsb: confidence of the outer/inner bit (second dibit bit).
      */
     void softDibit(const float sample, uint8_t &msb, uint8_t &lsb);
-
-    /**
-     * Reset the demodulator state.
-     */
-    void reset();
 
     /**
      * State handler function for DemodState::UNLOCKED: search for the P25
@@ -311,6 +311,7 @@ private:
     std::vector<uint8_t> readyPdu;     ///< Fully demodulated PDU
     bool pduActive = false;            ///< The unit being received is a PDU
     bool pduPending = false;           ///< PDU header block not decoded yet
+    bool unitSkipped = false;          ///< PDU followed to its end, not stored
     bool readyIsPdu = false;           ///< The delivered unit is a PDU
     bool newFrame;                     ///< A new frame has been fully decoded.
     uint16_t frameIndex;               ///< Index for filling the raw frame.

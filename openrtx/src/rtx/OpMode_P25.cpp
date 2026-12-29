@@ -29,6 +29,14 @@ extern mod17Calib_t mod17CalData;
 
 using namespace P25;
 
+// Packet data has one user, P25 text messaging: a target without it does
+// not pay the flash for the packet paths, which drop out as dead code.
+#if defined(CONFIG_P25_TEXT)
+static constexpr bool PACKET_DATA = true;
+#else
+static constexpr bool PACKET_DATA = false;
+#endif
+
 namespace
 {
 
@@ -101,9 +109,9 @@ bool parseId(const char *addr, uint32_t &id)
 
 OpMode_P25::OpMode_P25() :
     startRx(false), startTx(false), locked(false), dataValid(false),
-    invertTxPhase(false), invertRxPhase(false), ldu2Next(false),
-    callForUs(false), txNac(0), rxAudioPath(-1), txAudioPath(-1),
-    currRxPkt(nullptr)
+    invertTxPhase(false), invertRxPhase(false), tunedFrequency(0),
+    ldu2Next(false), callForUs(false), txNac(0), rxAudioPath(-1),
+    txAudioPath(-1), currRxPkt(nullptr)
 {
 }
 
@@ -164,6 +172,15 @@ void OpMode_P25::update(rtxStatus_t *const status, const bool newCfg)
     invertRxPhase = status->p25RxInvert;
 #endif
 
+    // Another channel: receive it from scratch. What the demodulator
+    // learned, lock and levels and DC estimate alike, belongs to the
+    // last one and would keep it from acquiring this one.
+    if (status->rxFrequency != tunedFrequency) {
+        tunedFrequency = status->rxFrequency;
+        demodulator.reset();
+        locked = false;
+    }
+
     // Main FSM logic
     switch (status->opStatus) {
         case OFF:
@@ -175,7 +192,8 @@ void OpMode_P25::update(rtxStatus_t *const status, const bool newCfg)
             break;
 
         case TX:
-            if (currTxPkt.load(std::memory_order_acquire) != nullptr)
+            if (PACKET_DATA
+                && (currTxPkt.load(std::memory_order_acquire) != nullptr))
                 txPacketState(status);
             else
                 txState(status);
@@ -401,7 +419,8 @@ void OpMode_P25::handleUnit(rtxStatus_t *const status)
             break;
 
         case Nid::DUID_PDU:
-            handlePdu(status);
+            if (PACKET_DATA)
+                handlePdu(status);
             break;
 
         default:
@@ -561,6 +580,9 @@ void OpMode_P25::txState(rtxStatus_t *const status)
 
 int OpMode_P25::addPacketRx(struct pktDesc *packet)
 {
+    if (!PACKET_DATA)
+        return -ENOTSUP;
+
     if ((packet == nullptr) || (packet->buffer == NULL)
         || (packet->size <= P25_PKT_HEADER))
         return -EINVAL;
@@ -573,6 +595,9 @@ int OpMode_P25::addPacketRx(struct pktDesc *packet)
 
 int OpMode_P25::addPacketTx(struct pktDesc *packet)
 {
+    if (!PACKET_DATA)
+        return -ENOTSUP;
+
     if ((packet == nullptr) || (packet->buffer == NULL)
         || (packet->size <= P25_PKT_HEADER))
         return -EINVAL;
@@ -719,8 +744,7 @@ void OpMode_P25::handlePdu(rtxStatus_t *const status)
         }
     }
 
-    const size_t blocks = static_cast<size_t>(hdr.btf) + 1
-                        + ((hdr.sap == PduHeader::SAP_EA) ? 1U : 0U);
+    const size_t blocks = hdr.unitBlocks();
     struct p25Packet *packet =
         static_cast<struct p25Packet *>(currRxPkt->buffer);
 

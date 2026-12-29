@@ -10,6 +10,7 @@
 #include <vector>
 #include "protocols/P25/PduHeader.hpp"
 #include "protocols/P25/DataTrellis.hpp"
+#include "core/crc.h"
 #include "protocols/P25/PacketFramer.hpp"
 #include "protocols/P25/PacketDeframer.hpp"
 
@@ -154,8 +155,8 @@ TEST_CASE("P25 CRC-32 packet golden", "[p25][packet]")
 {
     const char *payload = "openrtx p25 text golden payload";
     uint32_t crc = crc32Final(
-        crc32Update(crc32Init(), reinterpret_cast<const uint8_t *>(payload),
-                    strlen(payload)));
+        crc_32Msb(crc32Init(), reinterpret_cast<const uint8_t *>(payload),
+                  strlen(payload)));
     CHECK(crc == 0xCFB7673Bu);
 }
 
@@ -217,8 +218,8 @@ TEST_CASE("P25 framer/deframer round trip over the raw unit", "[p25][packet]")
         uint8_t poc;
     };
     const Case cases[] = {
-        { 1, 1, 7 },  { 8, 1, 0 },    { 9, 2, 11 },    { 12, 2, 8 },
-        { 13, 2, 7 }, { 120, 11, 2 }, { 825, 70, 10 },
+        { 1, 2, 7 },  { 8, 2, 0 },    { 9, 3, 11 },    { 12, 3, 8 },
+        { 13, 3, 7 }, { 120, 12, 2 }, { 825, 71, 10 },
     };
 
     for (const auto &c : cases) {
@@ -230,15 +231,15 @@ TEST_CASE("P25 framer/deframer round trip over the raw unit", "[p25][packet]")
         PacketFramer framer;
         REQUIRE(framer.init(reinterpret_cast<const uint8_t *>(text.data()),
                             c.len, 0x654321, 0x123456));
-        CHECK(framer.totalBlocks() == 2 + c.btf);
+        CHECK(framer.totalBlocks() == 1 + c.btf);
 
         std::vector<uint8_t> unit = buildUnit(framer);
-        REQUIRE(unit.size() == pduUnitBytes(2 + c.btf));
+        REQUIRE(unit.size() == pduUnitBytes(1 + c.btf));
 
         uint8_t buffer[825];
         PacketDeframer deframer;
         REQUIRE(deframer.init(buffer, sizeof(buffer)) == 0);
-        REQUIRE(runUnit(deframer, unit.data(), 2 + c.btf)
+        REQUIRE(runUnit(deframer, unit.data(), 1 + c.btf)
                 == DeframerResult::COMPLETE);
         CHECK(deframer.length() == c.len);
         CHECK(deframer.sourceId() == 0x654321);
@@ -330,8 +331,7 @@ TEST_CASE("P25 deframer: packet without a second header", "[p25][packet]")
 
     std::vector<uint8_t> data(region, 0);
     memcpy(data.data(), text.data(), text.size());
-    uint32_t crc =
-        crc32Final(crc32Update(crc32Init(), data.data(), region - 4));
+    uint32_t crc = crc32Final(crc_32Msb(crc32Init(), data.data(), region - 4));
     data[region - 4] = static_cast<uint8_t>(crc >> 24);
     data[region - 3] = static_cast<uint8_t>(crc >> 16);
     data[region - 2] = static_cast<uint8_t>(crc >> 8);
@@ -362,4 +362,34 @@ TEST_CASE("P25 deframer: packet without a second header", "[p25][packet]")
     CHECK(deframer.destId() == 0x00FFFFFF);
     CHECK(memcmp(buffer, text.data(), text.size()) == 0);
     (void)res;
+}
+
+TEST_CASE("P25 deframer: encrypted user data is refused", "[p25][packet]")
+{
+    uint8_t buffer[825];
+    uint8_t block[12];
+    PacketDeframer deframer;
+    REQUIRE(deframer.init(buffer, sizeof(buffer)) == 0);
+
+    // Encrypted SAP in the header of a packet without enhanced addressing
+    PduHeader hdr;
+    hdr.sap = PduHeader::SAP_ENCRYPTED;
+    hdr.llid = 0x123456;
+    hdr.btf = 2;
+    hdr.encode(block);
+    CHECK(deframer.pushBlock(block) == DeframerResult::ERR_ENCRYPTED);
+
+    // Encrypted SAP in the second header of an enhanced addressing packet
+    deframer.reset();
+    hdr.sap = PduHeader::SAP_EA;
+    hdr.encode(block);
+    REQUIRE(deframer.pushBlock(block) == DeframerResult::IN_PROGRESS);
+
+    PduHeader second;
+    second.sap = PduHeader::SAP_ENCRYPTED;
+    second.llid = 0x654321;
+    second.outbound = false;
+    second.fmf = false;
+    second.encode(block);
+    CHECK(deframer.pushBlock(block) == DeframerResult::ERR_ENCRYPTED);
 }

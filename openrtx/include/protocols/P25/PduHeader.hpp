@@ -35,24 +35,31 @@ public:
     static constexpr uint8_t FMT_UNCONFIRMED = 0x15; // %10101, 5.6
     static constexpr uint8_t FMT_CONFIRMED = 0x16;   // %10110, 5.4
     static constexpr uint8_t SAP_EA = 0x1F;          // enhanced addressing, 5.7
+    static constexpr uint8_t SAP_ENCRYPTED = 0x01;   // encrypted user data
 
     uint8_t fmt = FMT_UNCONFIRMED; ///< Format code, bits 4-0 of octet 0
     uint8_t sap = 0;               ///< SAP identifier, bits 5-0 of octet 1
     uint8_t mfid = 0;              ///< Manufacturer ID, octet 2
     uint32_t llid = 0;             ///< Logical link ID, octets 3-5
     bool outbound = true;          ///< I/O: 1 = destination address follows
-    bool fmf = true;  ///< Fragmentation message follows, bit 7 of octet 6
-    uint8_t btf = 0;  ///< Blocks to follow, bits 6-0 of octet 6
-    uint8_t poc = 0;  ///< Pad octet count, bits 4-0 of octet 7
-    uint8_t syn = 0;  ///< Suppress duplicates (confirmed only)
-    uint8_t ns = 0;   ///< Packet sequence number (confirmed only)
-    uint8_t fsnf = 0; ///< Fragment sequence number (confirmed only)
-    uint8_t dho = 0;  ///< Data header offset, bits 5-0 of octet 9
+    bool fmf = true;               ///< Full message flag, bit 7 of octet 6
+    uint8_t btf = 0;               ///< Blocks to follow, bits 6-0 of octet 6
+    uint8_t poc = 0;               ///< Pad octet count, bits 4-0 of octet 7
+    uint8_t syn = 0;               ///< Suppress duplicates (confirmed only)
+    uint8_t ns = 0;                ///< Packet sequence number (confirmed only)
+    uint8_t fsnf = 0;              ///< Fragment sequence (confirmed only)
+    uint8_t dho = 0;               ///< Data header offset, bits 5-0 of octet 9
 
     bool confirmed() const
     {
         return fmt == FMT_CONFIRMED;
     }
+
+    /**
+     * @return the number of blocks in the unit this header opens, the
+     * header and the second header of enhanced addressing included.
+     */
+    size_t unitBlocks() const;
 
     /**
      * Decode a header block: verifies the CRC and the format code.
@@ -77,6 +84,9 @@ public:
      * @return 16-bit CRC.
      */
     static uint16_t crcCcitt(const uint8_t *octets);
+
+private:
+    static constexpr size_t CRC_OFFSET = 10; ///< Octets the CRC covers
 };
 
 } /* P25 */

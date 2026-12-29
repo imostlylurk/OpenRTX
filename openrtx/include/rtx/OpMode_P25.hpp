@@ -228,6 +228,7 @@ private:
     bool dataValid;           ///< A voice unit with our NAC is being received.
     bool invertTxPhase;       ///< TX signal phase inversion setting.
     bool invertRxPhase;       ///< RX signal phase inversion setting.
+    freq_t tunedFrequency;    ///< Frequency the demodulator acquired.
     bool ldu2Next;            ///< Next voice unit to send is an LDU2.
     bool callForUs;           ///< The call being received passed the ID check.
     uint16_t txNac;           ///< NAC of the transmission in progress.
