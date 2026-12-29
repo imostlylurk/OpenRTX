@@ -95,8 +95,8 @@ public:
     }
 
     /**
-     * @return Raw bitstream of the delivered unit — frame sync first,
-     *         status dibits in place — including for packet data units,
+     * @return Raw bitstream of the delivered unit - frame sync first,
+     *         status dibits in place - including for packet data units,
      *         which live in a growable buffer instead of the LDU-sized
      *         frame. Valid together with getFrame() while a new frame is
      *         pending.
@@ -297,24 +297,23 @@ private:
     pathId basebandPath;   ///< Id of the baseband input path.
     std::unique_ptr<frame_t> demodFrame; ///< Frame being demodulated.
     std::unique_ptr<frame_t>
-        readyFrame;        ///< Fully demodulated frame to be returned.
+        readyFrame; ///< Fully demodulated frame to be returned.
     std::unique_ptr<soft_t> demodSoft; ///< Reliabilities of demodFrame bits
-    std::unique_ptr<soft_t>
-        readySoft;         ///< Reliabilities of the delivered frame
+    std::unique_ptr<soft_t> readySoft; ///< Reliabilities of the delivered frame
     /*
      * Packet data units are longer than the LDU-sized frame and carry no
      * soft-bit consumer: they stream into a growable byte buffer instead,
      * with the same slot indexing as demodFrame.
      */
-    std::vector<uint8_t> demodPdu; ///< PDU being demodulated
+    std::vector<uint8_t> demodPdu;     ///< PDU being demodulated
     std::vector<uint8_t> demodPduSoft; ///< Reliabilities, 2 octets per slot
     std::vector<uint8_t> readyPduSoft; ///< ... delivered with the unit
-    std::vector<uint8_t> readyPdu; ///< Fully demodulated PDU
-    bool pduActive = false; ///< The unit being received is a PDU
-    bool pduPending = false; ///< PDU header block not decoded yet
-    bool readyIsPdu = false; ///< The delivered unit is a PDU
-    bool newFrame;         ///< A new frame has been fully decoded.
-    uint16_t frameIndex;   ///< Index for filling the raw frame.
+    std::vector<uint8_t> readyPdu;     ///< Fully demodulated PDU
+    bool pduActive = false;            ///< The unit being received is a PDU
+    bool pduPending = false;           ///< PDU header block not decoded yet
+    bool readyIsPdu = false;           ///< The delivered unit is a PDU
+    bool newFrame;                     ///< A new frame has been fully decoded.
+    uint16_t frameIndex;               ///< Index for filling the raw frame.
     uint16_t frameSymbols; ///< Length of the unit being received, symbols
     uint8_t frameDuid;     ///< DUID of the unit being received
     uint16_t frameNac;     ///< NAC of the unit being received

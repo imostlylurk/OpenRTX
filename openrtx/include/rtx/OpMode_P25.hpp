@@ -92,7 +92,7 @@ public:
      * Provide a packet buffer to receive the next data packet into.
      *
      * Only one receive descriptor is pending at a time; submitting while
-     * one is unfulfilled — or while a packet is being received — fails
+     * one is unfulfilled - or while a packet is being received - fails
      * with -EBUSY.  A descriptor still pending when the mode is disabled
      * or reset is returned to its owner with an error status.
      *
@@ -173,7 +173,7 @@ private:
     /**
      * Function handling the packet transmission state: a pending TX
      * descriptor is framed and emitted as one packet data unit, without
-     * PTT — the same authorization rules as M17 packet mode.
+     * PTT - the same authorization rules as M17 packet mode.
      *
      * @param status: pointer to the rtxStatus_t structure containing the
      * current RTX status.
@@ -235,24 +235,24 @@ private:
     pathId txAudioPath;       ///< Audio path ID for TX.
 
     P25::Modulator modulator; ///< C4FM modulator.
-    P25::Demodulator demodulator; ///< C4FM demodulator.
-    CP25Data rxData;              ///< Link control of the received call.
-    CP25Data txData;              ///< Link control of our call.
-    CP25Audio audio;              ///< IMBE frame placement and FEC.
-    CP25LowSpeedData lsd;         ///< Low speed data of our call.
-    uint8_t txUnit[216];          ///< Unit under construction.
+    P25::Demodulator demodulator;    ///< C4FM demodulator.
+    CP25Data rxData;                 ///< Link control of the received call.
+    CP25Data txData;                 ///< Link control of our call.
+    CP25Audio audio;                 ///< IMBE frame placement and FEC.
+    CP25LowSpeedData lsd;            ///< Low speed data of our call.
+    uint8_t txUnit[216];             ///< Unit under construction.
 
     P25::PacketFramer pktFramer;     ///< Packet framer for TX
     P25::PacketDeframer pktDeframer; ///< Packet deframer for RX
-    uint32_t lastRxPktCrc = 0;  ///< CRC of the last stored packet unit
-    uint32_t lastRxPktSrc = 0;  ///< ... and its source, for duplicate copies
+    uint32_t lastRxPktCrc = 0;       ///< CRC of the last stored packet unit
+    uint32_t lastRxPktSrc = 0; ///< ... and its source, for duplicate copies
 
     NbRingBuffer<struct pktDesc *, 1>
         rxPktQueue;            ///< Pending RX descriptor (single-slot)
     struct pktDesc *currRxPkt; ///< Descriptor being filled
 
     std::atomic<struct pktDesc *>
-        currTxPkt;           ///< Pending TX descriptor (single-slot)
+        currTxPkt;                ///< Pending TX descriptor (single-slot)
     std::vector<uint8_t> pktUnit; ///< Raw bytes of the packet unit being sent
 };
 

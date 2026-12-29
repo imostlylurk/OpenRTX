@@ -59,8 +59,8 @@ inline uint8_t rawSlotBit(const uint8_t *bits, size_t bit)
 // encoding of Utils.hpp bit for bit (00 = +3 ... 11 = -3).
 inline uint8_t rawSlotValue(const uint8_t *bits, size_t slot)
 {
-    return static_cast<uint8_t>((rawSlotBit(bits, 2 * slot) << 1) |
-                                rawSlotBit(bits, 2 * slot + 1));
+    return static_cast<uint8_t>((rawSlotBit(bits, 2 * slot) << 1)
+                                | rawSlotBit(bits, 2 * slot + 1));
 }
 
 /*
@@ -277,9 +277,9 @@ void Demodulator::softDibit(const float sample, uint8_t &msb, uint8_t &lsb)
 {
     auto outerDeviation = devEstimator.outerDeviation();
     const float zero = static_cast<float>(devEstimator.zeroOffset());
-    float du = static_cast<float>(
-        std::max(std::abs(outerDeviation.first),
-                 std::abs(outerDeviation.second))) / 3.0f;
+    float du = static_cast<float>(std::max(std::abs(outerDeviation.first),
+                                           std::abs(outerDeviation.second)))
+             / 3.0f;
     if (du < 1.0f) {
         // Levels not trained yet: everything is equally (un)reliable.
         msb = 255;
@@ -502,8 +502,7 @@ void Demodulator::lockedState()
             pduPending = true;
             pduEnsure(demodPdu, NID_END_SYMBOLS);
             for (unsigned i = 0; i < NID_END_SYMBOLS; i++)
-                pduWriteSlot(demodPdu, i,
-                             rawSlotValue(demodFrame->data(), i));
+                pduWriteSlot(demodPdu, i, rawSlotValue(demodFrame->data(), i));
         } else {
             frameSymbols = bytes * 4;
         }
@@ -524,14 +523,14 @@ void Demodulator::lockedState()
         trellisUnwrapSoft(coded, softHdr, info);
 
         PduHeader hdr;
-        if (!PduHeader::decode(info, hdr) || hdr.confirmed() ||
-            (hdr.btf == 0)) {
+        if (!PduHeader::decode(info, hdr) || hdr.confirmed()
+            || (hdr.btf == 0)) {
             unlock();
             return;
         }
 
-        const size_t blocks = static_cast<size_t>(hdr.btf) + 1 +
-                              ((hdr.sap == PduHeader::SAP_EA) ? 1U : 0U);
+        const size_t blocks = static_cast<size_t>(hdr.btf) + 1
+                            + ((hdr.sap == PduHeader::SAP_EA) ? 1U : 0U);
         frameSymbols = static_cast<uint16_t>(4 * pduUnitBytes(blocks));
         pduPending = false;
     }

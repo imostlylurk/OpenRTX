@@ -23,8 +23,8 @@ namespace P25
  * interleaved in pairs. The same 98-dibit footprint also carries the packet
  * header block and the second header block.
  *
- * The unit itself is a continuous dibit stream — FS, NID, then one 98-dibit
- * block after another — with a status dibit after every 35 information
+ * The unit itself is a continuous dibit stream - FS, NID, then one 98-dibit
+ * block after another - with a status dibit after every 35 information
  * dibits (70 information bits, 7.2), trailing nulls filling up to the last
  * status dibit. The pattern therefore repeats every 36 slots.
  */
@@ -116,7 +116,7 @@ void trellisWrap(const uint8_t *info, uint8_t *coded);
 
 /**
  * Decode one packet data block: deinterleave, then hard-decision Viterbi
- * over the rate 1/2 trellis. There is no error flag — the block is always
+ * over the rate 1/2 trellis. There is no error flag - the block is always
  * decoded to 12 octets and the caller validates them (header CRC, packet
  * CRC).
  *

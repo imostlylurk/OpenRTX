@@ -151,7 +151,7 @@ openrtx_inc += ['lib/QRCode/include']
 openrtx_inc += ['lib/qdec/include']
 
 # CODEC2, open source speech codec, compile from source on embedded
-# Always download the subproject — the Zephyr/CMake build needs the source
+# Always download the subproject - the Zephyr/CMake build needs the source
 # files at subprojects/codec2/src/*.c regardless of which library is used
 # for linking. For native builds, prefer system libraries (pkg-config or
 # find_library) so homebrew, Nix, and distro packages work. For cross

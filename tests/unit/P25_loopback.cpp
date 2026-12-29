@@ -169,8 +169,7 @@ static void runPreambleLoopback(const int8_t *pattern, size_t patternLen,
             }
 }
 
-TEST_CASE("P25 modem loopback with EFJ, Kenwood and TIA preambles",
-          "[p25]")
+TEST_CASE("P25 modem loopback with EFJ, Kenwood and TIA preambles", "[p25]")
 {
     // The EFJ pattern is an unmodulated carrier: the longest zero-deviation
     // train ahead of the frame sync, as long as the longest EFJ-length

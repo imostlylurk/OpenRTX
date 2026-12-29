@@ -10,7 +10,6 @@
 
 #ifdef CONFIG_P25
 
-
 using namespace P25;
 
 namespace
@@ -23,10 +22,10 @@ namespace
  * state.
  */
 constexpr uint8_t TRELLIS12[4][4][2] = {
-    {{0, 2}, {3, 0}, {0, 1}, {3, 3}},
-    {{3, 2}, {0, 0}, {3, 1}, {0, 3}},
-    {{2, 1}, {1, 3}, {2, 2}, {1, 0}},
-    {{1, 1}, {2, 3}, {1, 2}, {2, 0}},
+    { { 0, 2 }, { 3, 0 }, { 0, 1 }, { 3, 3 } },
+    { { 3, 2 }, { 0, 0 }, { 3, 1 }, { 0, 3 } },
+    { { 2, 1 }, { 1, 3 }, { 2, 2 }, { 1, 0 } },
+    { { 1, 1 }, { 2, 3 }, { 1, 2 }, { 2, 0 } },
 };
 
 inline unsigned popcount4(const unsigned x)
@@ -45,8 +44,9 @@ void P25::trellisWrap(const uint8_t *info, uint8_t *coded)
     unsigned state = 0;
     for (unsigned k = 0; k < PDU_CODED_BYTES; k++) {
         // The 49th input is the %00 flush dibit.
-        const unsigned in =
-            (k < 48) ? ((info[k >> 2] >> (6 - 2 * (k & 3))) & 0x03U) : 0;
+        const unsigned in = (k < 48) ?
+                                ((info[k >> 2] >> (6 - 2 * (k & 3))) & 0x03U) :
+                                0;
         pairs[k][0] = TRELLIS12[state][in][0];
         pairs[k][1] = TRELLIS12[state][in][1];
         state = in;
@@ -81,7 +81,8 @@ void P25::trellisUnwrap(const uint8_t *coded, uint8_t *info)
     // Viterbi over the 4-state trellis, 49 received pair stages. The next
     // state is the input itself, so the survivor search is: for every
     // target state, the best previous state feeding into it.
-    uint16_t pm[4] = {0, 0xFFF0U, 0xFFF0U, 0xFFF0U}; // the encoder starts in state 0
+    uint16_t pm[4] = { 0, 0xFFF0U, 0xFFF0U,
+                       0xFFF0U }; // the encoder starts in state 0
     uint8_t prev[PDU_CODED_BYTES][4];
     for (unsigned k = 0; k < PDU_CODED_BYTES; k++) {
         const unsigned rx = (pairs[k][0] << 2) | pairs[k][1];
@@ -90,9 +91,8 @@ void P25::trellisUnwrap(const uint8_t *coded, uint8_t *info)
             unsigned best = 0;
             uint16_t bestCost = 0xFFFFU;
             for (unsigned s = 0; s < 4; s++) {
-                const unsigned bm = popcount4(((TRELLIS12[s][d][0] << 2) |
-                                               TRELLIS12[s][d][1]) ^
-                                              rx);
+                const unsigned bm = popcount4(
+                    ((TRELLIS12[s][d][0] << 2) | TRELLIS12[s][d][1]) ^ rx);
                 const uint16_t cost = pm[s] + bm;
                 if (cost < bestCost) {
                     bestCost = cost;
@@ -143,8 +143,8 @@ inline uint8_t slotValue(const uint8_t *unit, unsigned slot)
 {
     const unsigned bit = 2 * slot;
     return static_cast<uint8_t>(
-        (((unit[bit >> 3] >> (7 - (bit & 7))) & 1U) << 1) |
-        ((unit[(bit + 1) >> 3] >> (7 - ((bit + 1) & 7))) & 1U));
+        (((unit[bit >> 3] >> (7 - (bit & 7))) & 1U) << 1)
+        | ((unit[(bit + 1) >> 3] >> (7 - ((bit + 1) & 7))) & 1U));
 }
 
 inline void slotWrite(uint8_t *unit, unsigned slot, uint8_t value)
@@ -185,24 +185,24 @@ void P25::trellisUnwrapSoft(const uint8_t *coded, const uint8_t *softBits,
     // its own reliability when the branch agrees with the slice and its
     // unreliability when it does not, so a disagreement on a marginal
     // sample costs little while a confident bit is expensive to flip.
-    uint16_t pm[4] = {0, 0xF000U, 0xF000U, 0xF000U};
+    uint16_t pm[4] = { 0, 0xF000U, 0xF000U, 0xF000U };
     uint8_t prev[PDU_CODED_BYTES][4];
     for (unsigned k = 0; k < PDU_CODED_BYTES; k++) {
-        const unsigned obs[4] = {(pairs[k][0] >> 1) & 1U, pairs[k][0] & 1U,
-                                 (pairs[k][1] >> 1) & 1U, pairs[k][1] & 1U};
+        const unsigned obs[4] = { (pairs[k][0] >> 1) & 1U, pairs[k][0] & 1U,
+                                  (pairs[k][1] >> 1) & 1U, pairs[k][1] & 1U };
         uint16_t npm[4];
         for (unsigned d = 0; d < 4; d++) {
             unsigned best = 0;
             uint16_t bestCost = 0xFFFFU;
             for (unsigned s = 0; s < 4; s++) {
-                const unsigned exp2[4] = {
-                    (TRELLIS12[s][d][0] >> 1) & 1U, TRELLIS12[s][d][0] & 1U,
-                    (TRELLIS12[s][d][1] >> 1) & 1U, TRELLIS12[s][d][1] & 1U};
+                const unsigned exp2[4] = { (TRELLIS12[s][d][0] >> 1) & 1U,
+                                           TRELLIS12[s][d][0] & 1U,
+                                           (TRELLIS12[s][d][1] >> 1) & 1U,
+                                           TRELLIS12[s][d][1] & 1U };
                 unsigned bm = 0;
                 for (unsigned i = 0; i < 4; i++)
-                    bm += (exp2[i] == obs[i])
-                              ? (255U - conf[k][i])
-                              : conf[k][i];
+                    bm += (exp2[i] == obs[i]) ? (255U - conf[k][i]) :
+                                                conf[k][i];
                 const uint16_t cost = pm[s] + static_cast<uint16_t>(bm);
                 if (cost < bestCost) {
                     bestCost = cost;
@@ -227,8 +227,7 @@ void P25::trellisUnwrapSoft(const uint8_t *coded, const uint8_t *softBits,
     }
 }
 
-void P25::pduSpreadBlock(uint8_t *unit, size_t blockIndex,
-                         const uint8_t *coded)
+void P25::pduSpreadBlock(uint8_t *unit, size_t blockIndex, const uint8_t *coded)
 {
     for (unsigned j = 0; j < PDU_CODED_DIBITS; j++) {
         const unsigned k =
@@ -265,4 +264,3 @@ void P25::pduCollectBlock(const uint8_t *unit, size_t blockIndex,
 }
 
 #endif /* CONFIG_P25 */
-

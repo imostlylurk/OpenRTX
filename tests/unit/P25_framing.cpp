@@ -102,8 +102,7 @@ static void runFraming(const size_t decimationPhase)
     }
 }
 
-TEST_CASE("P25 framing: HDU, LDUs and TDU, centres on-sample",
-          "[p25][framing]")
+TEST_CASE("P25 framing: HDU, LDUs and TDU, centres on-sample", "[p25][framing]")
 {
     runFraming(1);
 }
